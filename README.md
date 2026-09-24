@@ -48,9 +48,6 @@
 
 ### Installation & Local Development
 ```bash
-# Navigate to project folder
-cd segmentquest-grade7-main
-
 # Install dependencies
 npm install
 
@@ -63,6 +60,34 @@ npm run test:stress
 # Build for production
 npm run build
 ```
+
+---
+
+## Deploying to Vercel via GitHub
+
+This repository is pre-configured for instant zero-configuration deployment to [Vercel](https://vercel.com):
+
+1. **Push to GitHub**:
+   ```bash
+   git add .
+   git commit -m "Organize repo for Vercel deployment"
+   git push origin main
+   ```
+
+2. **Import into Vercel**:
+   - Go to [vercel.com/new](https://vercel.com/new).
+   - Connect your GitHub account and select this repository: `lines-segments-grade7`.
+   - Vercel automatically detects the **Vite** framework preset:
+     - **Build Command**: `vite build` (or `npm run build`)
+     - **Output Directory**: `dist`
+     - **Install Command**: `npm install`
+   - *(Optional)* If you have an ElevenLabs API key, add it under **Environment Variables**:
+     - Key: `VITE_ELEVENLABS_API_KEY`
+     - Value: `<your-api-key>`
+   - Click **Deploy**!
+
+3. **Routing & Caching**:
+   - The included [`vercel.json`](./vercel.json) configures single-page app (SPA) rewrites to prevent 404 errors on browser refresh and enables immutable caching for static assets.
 
 ---
 
@@ -80,7 +105,7 @@ The narration pipeline uses ElevenLabs with voice profile **Alice** (`Xb7hH8MSUJ
 ## Architecture & Codebase Layout
 
 ```
-segmentquest-grade7-main/
+├── docs/                      # PRD, TRD, and architecture specifications
 ├── public/
 │   ├── assets/audio/          # Pre-generated ElevenLabs mp3 files
 │   ├── favicon.svg            # Favicon
@@ -90,7 +115,7 @@ segmentquest-grade7-main/
 │   ├── clean_audio.js         # Audio cache cleaner
 │   └── test_question_bank.js  # 30,000 question bank stress test
 ├── src/
-│   ├── assets/story/          # 1600x420 px story banner images & art brief
+│   ├── assets/story/          # Story artwork (1376x768 px widescreen)
 │   ├── components/            # Reusable UI (AppHeader, LineSegmentVisual, Button, etc.)
 │   ├── config/                # Worlds, characters, and audio configurations
 │   ├── core/                  # Audio hook, viewport hook, questions engine
@@ -99,5 +124,6 @@ segmentquest-grade7-main/
 │   └── utils/                 # Audio engine, narration scripts, lineSegmentsMath
 ├── index.html
 ├── package.json
+├── vercel.json                # Vercel SPA routing & caching configuration
 └── vite.config.js
 ```
