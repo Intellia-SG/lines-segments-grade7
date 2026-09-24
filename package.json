@@ -1,0 +1,12 @@
+{
+  "name": "segmentquest-workspace",
+  "private": true,
+  "description": "Root workspace proxy for SegmentQuest Grade 7 module",
+  "scripts": {
+    "start": "npm --prefix segmentquest-grade7-main run dev",
+    "dev": "npm --prefix segmentquest-grade7-main run dev",
+    "build": "npm --prefix segmentquest-grade7-main run build",
+    "preview": "npm --prefix segmentquest-grade7-main run preview",
+    "test:stress": "npm --prefix segmentquest-grade7-main run test:stress"
+  }
+}
