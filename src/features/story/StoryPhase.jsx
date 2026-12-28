@@ -1,260 +1,226 @@
 // src/features/story/StoryPhase.jsx
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import CharacterDialogue from './CharacterDialogue.jsx';
-import Button from '../../components/Button.jsx';
-import { STORY_SLIDES } from './storyScripts/slides.js';
-import { storyNarrations } from '../../utils/narration.js';
+import { FloatingSymbols } from '../../components/shared/FloatingSymbols.jsx';
+import { narrate, stopNarration, playClickSound } from '../../utils/audio.js';
+import { STORY_PANELS } from '../../data/storyContent.js';
 
-// Import story images directly so Vite resolves them
-import story1 from '../../assets/story/1.png';
-import story2 from '../../assets/story/2.png';
-import story3 from '../../assets/story/3.png';
-import story4 from '../../assets/story/4.png';
-
-const SLIDE_IMAGES = [story1, story2, story3, story4];
-
-const CHAR_DIALOGUE = [
-  "Let's help Kavya and Farhan solve the fallen sign! 🪧",
-  'Points, lines, segments, and rays — every symbol matters! 🗺️',
-  'Point = 360°, Line = 180°, Vertical = Equal! 📐',
-  'All stations open — time to survey the city! 🛰️',
-];
-
-function SlideImage({ src, alt, onZoom }) {
-  const [errored, setErrored] = useState(false);
-
-  useEffect(() => {
-    setErrored(false);
-  }, [src]);
-
-  if (errored) {
-    return (
-      <div className="story-image-placeholder">
-        <span className="story-image-placeholder-icon">📐</span>
-        <span>Survey Blueprint Artwork</span>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="story-image-container"
-      onClick={onZoom}
-      title="Click to view full image in high resolution"
-    >
-      <img
-        src={src}
-        alt={alt}
-        className="story-image-element"
-        onError={() => setErrored(true)}
-      />
-      <button
-        type="button"
-        className="story-image-zoom-btn"
-        onClick={(e) => {
-          e.stopPropagation();
-          onZoom?.();
-        }}
-        aria-label="Enlarge image to full resolution"
-        title="View full resolution image"
-      >
-        <svg
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          <line x1="11" y1="8" x2="11" y2="14" />
-          <line x1="8" y1="11" x2="14" y2="11" />
-        </svg>
-        <span>Full View</span>
-      </button>
-    </div>
-  );
-}
-
-export default function StoryPhase({ onComplete, playNarration, stop }) {
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [direction, setDirection] = useState(1);
+export default function StoryPhase({ muted = false, onDone, onSlideChange }) {
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [imageError, setImageError] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
-  const narrationSlideRef = useRef(-1);
+  const slide = STORY_PANELS[slideIdx];
 
-  const total = STORY_SLIDES.length;
-  const slide = STORY_SLIDES[currentSlide];
-  const isLast = currentSlide === total - 1;
-  const progress = ((currentSlide + 1) / total) * 100;
+  const slideChangeRef = useRef(onSlideChange);
+  slideChangeRef.current = onSlideChange;
 
   useEffect(() => {
-    const seg = storyNarrations.segmentQuest?.[currentSlide];
-    if (seg) {
-      narrationSlideRef.current = currentSlide;
-      playNarration?.([seg]);
+    if (slideChangeRef.current) {
+      slideChangeRef.current(slideIdx + 1, STORY_PANELS.length);
     }
+    setImageError(false);
+    setIsZoomed(false);
+  }, [slideIdx]);
 
-    return () => {
-      stop?.();
-    };
-  }, [currentSlide, playNarration, stop]);
-
-  // Close lightbox on Escape key
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setIsZoomed(false);
-      }
+    if (!muted && slide?.narration) {
+      narrate(slide.narration, true);
+    }
+    return () => stopNarration();
+  }, [slideIdx, muted, slide]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') setIsZoomed(false);
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const goTo = (idx) => {
-    stop?.();
-    setIsZoomed(false);
-    setDirection(idx > currentSlide ? 1 : -1);
-    setCurrentSlide(idx);
+  const goNext = () => {
+    playClickSound();
+    if (slideIdx < STORY_PANELS.length - 1) {
+      setSlideIdx((i) => i + 1);
+    } else {
+      onDone?.();
+    }
   };
 
-  const goNext = () => (isLast ? onComplete?.() : goTo(currentSlide + 1));
-  const goBack = () => currentSlide > 0 && goTo(currentSlide - 1);
+  const goPrev = () => {
+    playClickSound();
+    if (slideIdx > 0) setSlideIdx((i) => i - 1);
+  };
 
   return (
-    <div className="story-screen">
-      <div className="story-card glass-card">
-        {/* Progress bar + slide counter */}
-        <div className="story-progress-header">
-          <div className="story-progress-bar-track">
-            <motion.div
-              className="story-progress-bar-fill"
-              initial={false}
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-            />
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-2 sm:p-4 relative overflow-hidden select-none z-10">
+      <FloatingSymbols />
+
+      {/* Main Story Glass Card — Exact reference layout with 3 sections (A, B, C) */}
+      <div className="w-full max-w-5xl max-h-[calc(100dvh-var(--header-h,56px)-18px)] h-full bg-[#160b36]/95 border-2 border-purple-400/40 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-md flex flex-col justify-between fade-in-up z-20 my-auto overflow-hidden">
+        {/* Top Header Row */}
+        <div className="w-full flex items-center justify-between border-b border-white/15 pb-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-amber-400 text-sm sm:text-base font-black uppercase tracking-wider shrink-0">
+              Part {slide.part} ({slide.panel} of {STORY_PANELS.length})
+            </span>
+            <span className="text-white/30">•</span>
+            <span className="text-purple-300 text-sm sm:text-base font-extrabold truncate">
+              Metro Junction City Planning Bureau
+            </span>
           </div>
-          <span className="story-slide-counter">
-            {currentSlide + 1} / {total}
-          </span>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {STORY_PANELS.map((p, i) => (
+              <button
+                key={p.part}
+                onClick={() => {
+                  playClickSound();
+                  setSlideIdx(i);
+                }}
+                className={`h-6 px-2.5 rounded-full text-xs font-black transition-all cursor-pointer flex items-center justify-center ${
+                  i === slideIdx
+                    ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(250,204,21,0.7)]'
+                    : 'bg-white/15 text-slate-200 hover:bg-white/30'
+                }`}
+                title={`Go to Part ${p.part}`}
+              >
+                {p.part}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Main content: side-by-side layout */}
-        <div className="story-main-layout">
-          {/* Left: Slide image */}
-          <div className="story-image-side">
-            <AnimatePresence mode="wait" custom={direction}>
-              <motion.div
-                key={currentSlide}
-                custom={direction}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1, transition: { duration: 0.3 } }}
-                exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.18 } }}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <SlideImage
-                  src={SLIDE_IMAGES[currentSlide]}
-                  alt={`Story Panel ${currentSlide + 1}: ${slide.title}`}
-                  onZoom={() => setIsZoomed(true)}
-                />
-              </motion.div>
-            </AnimatePresence>
+        {/* Middle Two-Column Body Content */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-stretch flex-1 min-h-0 py-2.5 overflow-y-auto md:overflow-hidden">
+          {/* Left Column: High-Quality Illustration + Character Dialogue Bubble */}
+          <div className="md:col-span-5 flex flex-col md:h-full justify-between gap-3 md:overflow-hidden">
+            <div
+              onClick={() => !imageError && setIsZoomed(true)}
+              title={imageError ? undefined : 'Click to enlarge artwork'}
+              className="relative rounded-2xl overflow-hidden shadow-xl border-2 border-white/20 flex-1 w-full bg-black/40 flex items-center justify-center min-h-[170px] cursor-zoom-in group"
+            >
+              {!imageError ? (
+                <>
+                  <img
+                    key={slide.image}
+                    src={slide.image}
+                    alt={slide.imageAlt || slide.title}
+                    onError={() => setImageError(true)}
+                    className="w-full h-full object-cover rounded-2xl group-hover:scale-105 transition-transform duration-700 ease-out"
+                  />
+                  <span className="absolute top-2.5 right-2.5 bg-black/70 border border-white/25 text-white text-[11px] font-bold px-2.5 py-1 rounded-full backdrop-blur-sm opacity-85 group-hover:opacity-100">
+                    🔍 Zoom
+                  </span>
+                </>
+              ) : (
+                <div
+                  style={{ backgroundColor: slide.imageBg || '#1e0e45' }}
+                  className="w-full h-full flex flex-col items-center justify-center p-4 text-center select-none"
+                >
+                  <span className="text-5xl sm:text-6xl mb-2 drop-shadow-lg animate-bounce">
+                    {slide.imageEmoji}
+                  </span>
+                  <span className="font-display font-black text-lg sm:text-xl text-amber-300">
+                    {slide.title}
+                  </span>
+                  <span className="text-xs text-slate-300 mt-1">
+                    Part {slide.part} • Story {slide.panel} of {STORY_PANELS.length}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Character Dialogue Bubble */}
+            <div className="w-full bg-[#1e0e45]/95 border-2 border-amber-400/50 rounded-2xl px-3.5 py-2.5 flex items-center gap-3 backdrop-blur-md shadow-lg shrink-0">
+              <span className="text-2xl sm:text-3xl shrink-0">{slide.characterEmoji}</span>
+              <div className="text-left flex-1 min-w-0">
+                <span className="text-xs font-mono font-black text-amber-400 block tracking-wider uppercase mb-0.5">
+                  {slide.character}:
+                </span>
+                <span className="text-sm sm:text-base font-extrabold text-amber-100 leading-snug block">
+                  "{slide.bubble}"
+                </span>
+              </div>
+            </div>
           </div>
 
-          {/* Right: Text + speech bubble + buttons */}
-          <div className="story-text-side">
-            <AnimatePresence mode="wait" custom={direction}>
-              <motion.div
-                key={currentSlide}
-                custom={direction}
-                initial={{ opacity: 0, x: direction * 16 }}
-                animate={{ opacity: 1, x: 0, transition: { duration: 0.28 } }}
-                exit={{ opacity: 0, x: -direction * 16, transition: { duration: 0.18 } }}
-                style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-              >
-                <h2 className="story-slide-title">{slide.title}</h2>
-                <p className="story-slide-body">{slide.text}</p>
-                {slide.highlight && (
-                  <div className="story-highlight-box">{slide.highlight}</div>
-                )}
-                {slide.answer && (
-                  <div className="story-answer-box">{slide.answer}</div>
-                )}
-              </motion.div>
-            </AnimatePresence>
+          {/* Right Column: Narrative Typography & Takeaway Pill */}
+          <div className="md:col-span-7 flex flex-col justify-between md:h-full gap-3 overflow-y-auto md:overflow-hidden pr-1">
+            <div className="flex-1 flex flex-col justify-center">
+              <h2 className="font-display font-black text-2xl sm:text-3xl md:text-4xl text-amber-300 leading-tight mb-3 drop-shadow-[0_2px_12px_rgba(250,204,21,0.3)]">
+                {slide.title}
+              </h2>
 
-            <CharacterDialogue
-              slideIndex={currentSlide}
-              text={CHAR_DIALOGUE[currentSlide] ?? "Let's investigate!"}
-            />
+              <p className="text-slate-100 text-sm sm:text-base md:text-lg lg:text-[1.15rem] leading-relaxed font-bold tracking-normal">
+                {slide.text}
+              </p>
+            </div>
 
-            <div className="story-nav-footer">
-              <Button
-                variant="outline"
-                size="md"
-                onClick={goBack}
-                disabled={currentSlide === 0}
-              >
-                ← Back
-              </Button>
-              <Button variant="primary" size="md" onClick={goNext}>
-                {isLast ? "Begin Simulation! 🧪" : 'Next →'}
-              </Button>
+            {/* Pull-Quote Sparkle Pill */}
+            <div className="w-full bg-[#200f48]/90 border-2 border-amber-400/60 rounded-2xl px-4 py-3 text-center text-amber-300 font-display font-black text-sm sm:text-base md:text-lg flex items-center justify-center gap-2.5 shadow-xl shrink-0">
+              <span className="text-lg">✨</span>
+              <span className="leading-snug">{slide.highlight}</span>
+              <span className="text-lg">✨</span>
             </div>
           </div>
         </div>
+
+        {/* Bottom Navigation Buttons Row */}
+        <div className="w-full flex items-center justify-between pt-2.5 border-t border-white/15 shrink-0">
+          <button
+            onClick={goPrev}
+            disabled={slideIdx === 0}
+            className="btn-secondary text-sm sm:text-base font-extrabold px-6 py-2.5 rounded-full cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed shadow-md"
+          >
+            ← Back
+          </button>
+
+          <span className="text-xs sm:text-sm font-extrabold text-slate-300 hidden sm:inline">
+            {slide.character}: <strong className="text-white">{slide.title}</strong>
+          </span>
+
+          <button
+            onClick={goNext}
+            className="btn-gold font-display font-black text-sm sm:text-base px-7 py-2.5 rounded-full shadow-[0_0_20px_rgba(250,204,21,0.6)] hover:scale-105 transition cursor-pointer flex items-center gap-2"
+          >
+            <span>
+              {slideIdx === STORY_PANELS.length - 1 ? 'Enter Simulation Lab 🧪' : 'Next Part'}
+            </span>
+            <span>→</span>
+          </button>
+        </div>
       </div>
 
-      {/* Lightbox modal for ultra-clear full resolution image viewing */}
-      <AnimatePresence>
-        {isZoomed && (
-          <motion.div
-            className="story-lightbox-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setIsZoomed(false)}
+      {/* Full-Resolution Zoom Lightbox */}
+      {isZoomed && (
+        <div
+          onClick={() => setIsZoomed(false)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 fade-in-up"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-5xl w-full bg-[#14082c] border-2 border-purple-400/50 rounded-3xl p-3 shadow-2xl flex flex-col items-center"
           >
-            <motion.div
-              className="story-lightbox-content"
-              initial={{ scale: 0.92, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.92, opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              onClick={(e) => e.stopPropagation()}
+            <button
+              onClick={() => setIsZoomed(false)}
+              aria-label="Close full image view"
+              className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-rose-500 hover:bg-rose-400 border-2 border-white text-white font-black flex items-center justify-center shadow-lg cursor-pointer"
             >
-              <button
-                type="button"
-                className="story-lightbox-close"
-                onClick={() => setIsZoomed(false)}
-                aria-label="Close full view"
-              >
-                ✕
-              </button>
-              <img
-                src={SLIDE_IMAGES[currentSlide]}
-                alt={`Story Panel ${currentSlide + 1}: ${slide.title}`}
-                className="story-lightbox-img"
-              />
-              <div className="story-lightbox-caption">
-                <span className="story-lightbox-slide-num">
-                  Panel {currentSlide + 1} of {total}
-                </span>
-                <span className="story-lightbox-title">{slide.title}</span>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              ✕
+            </button>
+            <img
+              src={slide.image}
+              alt={slide.imageAlt || slide.title}
+              className="w-full max-h-[80vh] object-contain rounded-2xl"
+            />
+            <div className="mt-2.5 flex items-center gap-3 text-sm font-display font-bold text-amber-300">
+              <span className="bg-amber-400/20 px-3 py-0.5 rounded-full border border-amber-400/40">
+                Part {slide.part} of {STORY_PANELS.length}
+              </span>
+              <span className="text-white">{slide.title}</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

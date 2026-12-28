@@ -1,140 +1,251 @@
 // scripts/generate_audio.js
-// Pre-generates all known narration phrases as .mp3 files into public/assets/audio/
+// Pre-generates all Alice voice narrations as .mp3 files into public/assets/audio/
 // and writes src/utils/audioMap.js.
-// Usage: npm run generate-audio
-// Requires: VITE_ELEVENLABS_API_KEY in .env.local
-
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { WORLDS } from '../src/config/worlds.config.js';
+import { RECAP_QUESTIONS } from '../src/data/recap.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function loadEnv() {
-  const envPath = path.join(__dirname, '..', '.env.local');
-  if (!fs.existsSync(envPath)) return;
-  const lines = fs.readFileSync(envPath, 'utf-8').split('\n');
-  for (const line of lines) {
-    const [key, ...vals] = line.split('=');
-    if (key && !process.env[key.trim()]) {
-      process.env[key.trim()] = vals.join('=').trim();
+  for (const envName of ['.env.local', '.env']) {
+    const envPath = path.join(__dirname, '..', envName);
+    if (!fs.existsSync(envPath)) continue;
+    const lines = fs.readFileSync(envPath, 'utf-8').split('\n');
+    for (const line of lines) {
+      const [key, ...vals] = line.split('=');
+      if (key && !process.env[key.trim()]) {
+        process.env[key.trim()] = vals.join('=').trim();
+      }
     }
   }
 }
 loadEnv();
 
 const API_KEY = process.env.VITE_ELEVENLABS_API_KEY;
-const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2';
+const VOICE_ID = process.env.VITE_ELEVENLABS_VOICE_ID || 'Xb7hH8MSUJpSbSDYk0k2'; // Alice
 const VOICE_MODEL = 'eleven_multilingual_v2';
 const AUDIO_DIR = path.join(__dirname, '..', 'public', 'assets', 'audio');
-const MAP_PATH  = path.join(__dirname, '..', 'src', 'utils', 'audioMap.js');
+const MAP_PATH = path.join(__dirname, '..', 'src', 'utils', 'audioMap.js');
 
 const VOICE_SETTINGS = {
-  statement:     { stability: 0.65, similarity_boost: 0.80, style: 0.30 },
-  question:      { stability: 0.55, similarity_boost: 0.75, style: 0.50 },
-  encouragement: { stability: 0.50, similarity_boost: 0.85, style: 0.60 },
-  emphasis:      { stability: 0.75, similarity_boost: 0.90, style: 0.20 },
-  thinking:      { stability: 0.70, similarity_boost: 0.78, style: 0.40 },
-  celebration:   { stability: 0.45, similarity_boost: 0.85, style: 0.80 },
-  instruction:   { stability: 0.65, similarity_boost: 0.80, style: 0.30 },
+  statement: { stability: 0.65, similarity_boost: 0.8, style: 0.3 },
+  encouragement: { stability: 0.5, similarity_boost: 0.85, style: 0.6 },
+  emphasis: { stability: 0.75, similarity_boost: 0.9, style: 0.2 },
+  thinking: { stability: 0.7, similarity_boost: 0.78, style: 0.4 },
+  celebration: { stability: 0.45, similarity_boost: 0.85, style: 0.8 },
 };
 
-const phrases = [
+const PHRASES = [
   // INTRO
-  { text: "Let's join the City Planning Squad and master lines, segments, and angles to rebuild the city!", style: 'encouragement' },
+  {
+    text: "Let's join the City Planning Squad and master lines, segments, and angles to rebuild the city!",
+    style: 'encouragement',
+  },
 
   // WONDER
-  { text: "Hmm, I wonder! A city intersection sign fell down before the grand opening! Three streets meet at angles of 95 degrees, 85 degrees, and 110 degrees. What angle does the missing fourth sign need to point at?", style: 'encouragement' },
-  { text: "A full turn around any central intersection always sums to 360 degrees — use what you know to find what is missing!", style: 'thinking' },
-  { text: "Hmm, I wonder! Grand Avenue is a perfectly straight line. A new bike path branches off at an angle of 65 degrees. What is the measure of the angle on the other side of the path?", style: 'encouragement' },
-  { text: "Every straight line forms a 180 degrees angle — two angles that make a line are supplementary!", style: 'thinking' },
-  { text: "Hmm, I wonder! Two rail tracks cross directly over each other. If one corner angle measures 52 degrees, does the angle directly opposite to it have to be exactly 52 degrees too?", style: 'encouragement' },
-  { text: "Vertically opposite angles face each other across an intersection and are always equal!", style: 'thinking' },
-  { text: "Hmm, I wonder! A skyscraper corner brace must fit inside a perfect 90 degrees right angle. If the lower strut is set at 38 degrees, what angle must the upper strut have?", style: 'encouragement' },
-  { text: "Angles that add up to 90 degrees are complementary — together they form a clean right angle!", style: 'thinking' },
-  { text: "Hmm, I wonder! Why do city planners, architects, and drone surveyors rely on angle rules rather than guessing?", style: 'encouragement' },
-  { text: "From bridges to satellite grids, lines and angles keep our entire world aligned and standing strong!", style: 'thinking' },
+  {
+    text: "Hmm, I wonder! A city intersection sign fell down before the grand opening! Three streets meet at angles of 95 degrees, 85 degrees, and 100 degrees. A full turn around any central intersection always sums to 360 degrees. What angle does the missing fourth sign need to point at?",
+    style: 'thinking',
+  },
 
-  // STORY — SegmentQuest
-  { text: "At the newly built Metro Junction, city planning interns Kavya and Farhan discover an urgent problem: the main directional signpost has toppled over just days before the grand opening! Three roads branch off at angles of 95 degrees, 85 degrees, and 100 degrees, but the fourth angle for the avenue sign is missing. A friendly survey-drone named Vertex swoops in: Don't worry, team — geometry gives us the exact rules to align the entire grid!", style: 'statement' },
-  { text: "Vertex projects a glowing digital map. First, every surveyor must speak the same language! A street extending forever in both directions is a line, labeled with arrows on both ends. A single city block with two fixed endpoints is a line segment, like line segment A B. A one-way road or laser beam starting at a point and shooting outward forever is a ray, like ray C D. And whenever two rays meet at a common endpoint, they form a vertex!", style: 'statement' },
-  { text: "Farhan spots a pattern on the blueprint. Vertex, are there rules we can rely on every time? Absolutely! hums Vertex. Rule 1: Angles at a single point always sum to 360 degrees. Rule 2: Angles on a straight line always sum to 180 degrees — they are supplementary. Rule 3: When two straight lines cross, the vertically opposite angles facing each other are equal! Together, these three rules can unlock almost any angle in the city.", style: 'statement' },
-  { text: "Kavya adds the three known intersection angles: 95 degrees plus 85 degrees plus 100 degrees equals 280 degrees. Subtracting from 360 degrees leaves exactly 80 degrees for the fallen signpost! With the sign perfectly aligned, Vertex activates the city's four simulation stations: Angle Playground, Signpost Alignment, Intersection Fixer, and Blueprint Review. Grab your digital protractors, interns — let's inspect the entire city!", style: 'celebration' },
+  // STORY PART A, B, C
+  {
+    text: "Part A: The Fallen Sign and Naming the Grid. At Metro Junction, interns Kavya and Farhan discover the directional signpost has fallen before grand opening! Survey-drone Vertex projects a digital map so everyone speaks the same language: a Line extends forever both ways with two arrows; a Line Segment connects two fixed endpoints like block A B, so A B plus B C equals A C; a Ray starts at one endpoint and shines one way; and two rays meeting at a Vertex form an Angle: acute under 90 degrees, right 90 degrees, obtuse between 90 and 180 degrees, straight 180 degrees, and reflex over 180 degrees. Key takeaway: Segments have 2 endpoints, rays have 1, lines extend forever, and angles measure the turn at a vertex!",
+    style: 'statement',
+  },
+  {
+    text: "Part B: The Three City Angle Rules. Farhan asks how surveyors solve missing angles without climbing every pole. Vertex reveals the 3 core Angle Rules: Rule 1, angles at a single point around a roundabout always sum to 360 degrees. Rule 2, adjacent angles on a straight road are supplementary and sum to 180 degrees, while angles in a square corner are complementary and sum to 90 degrees. Rule 3, when two straight streets cross like an X, the vertically opposite angles facing each other are always equal! Key takeaway: Around a point equals 360 degrees, on a straight line equals 180 degrees, and vertically opposite angles are equal!",
+    style: 'statement',
+  },
+  {
+    text: "Part C: Case Solved and Skyline Blueprint Audit. Kavya puts the rules to work on the fallen Metro Junction sign: 95 degrees plus 85 degrees plus 100 degrees equals 280 degrees, leaving 360 degrees minus 280 degrees equals 80 degrees! The signpost clicks safely upright. Next, the squad audits the Harbor Suspension Bridge blueprints where stay-cable angles use unknown variables like x plus 2 x equals 180 degrees, and catches a surveyor who confused 180 degree supplementary angles with equal opposite angles. Now all 3 simulation labs are open! Key takeaway: Write an equation from the angle rule, solve for x, and audit every step before building!",
+    style: 'celebration',
+  },
 
-  // SIMULATE
-  { text: "Station one — Angle Playground! Rotate the survey ray to discover acute, right, obtuse, straight, and reflex angles. Let's go!", style: 'statement' },
-  { text: "Station two — Signpost Alignment! Rotate the street signpost to match the target bearing within tolerance. You've got this!", style: 'statement' },
-  { text: "Station three — Fix the Intersection! Chain two angle rules together to solve for the missing intersection angles step by step.", style: 'statement' },
-  { text: "Final station — Blueprint Review! Locate the surveyor's calculation error and correct the geometric misconception!", style: 'statement' },
+  // SIMULATE STATIONS A, B, C INTROS
+  {
+    text: "Welcome to Station A: Metro Grid Surveyor. Tap the plaza image to spot lines, segments, rays, and vertices, then check block lengths and signal angles.",
+    style: 'statement',
+  },
+  {
+    text: "Welcome to Station B: Roundabout and Crossroads. Apply the 360 degree, 180 degree, vertically opposite, and 90 degree angle rules.",
+    style: 'statement',
+  },
+  {
+    text: "Welcome to Station C: Skyline Blueprint Auditor. Catch the surveyor mistake and solve the Harbor Bridge angle equation!",
+    style: 'statement',
+  },
+
+  // SIMULATE FEEDBACKS
+  {
+    text: "Correct! The crosswalk starts at bollard A and stops at bollard B — two fixed endpoints make a Line Segment!",
+    style: 'encouragement',
+  },
+  {
+    text: "Spot on! The straight Metro Rail runs right across the plaza in both directions like an infinite Line!",
+    style: 'encouragement',
+  },
+  {
+    text: "Nice eye! The bus corridor starts at the glowing beacon pad P and extends outward in one direction — a Ray!",
+    style: 'encouragement',
+  },
+  {
+    text: "Great catch! Two steel arms meet at the glowing pivot joint V — that common meeting point is a Vertex!",
+    style: 'encouragement',
+  },
+  {
+    text: "All four geometric features mapped on Metro Junction Plaza! Now open Step 2 for field measurements.",
+    style: 'celebration',
+  },
+  {
+    text: "Block length verified! 35 meters plus 50 meters equals 85 meters.",
+    style: 'encouragement',
+  },
+  {
+    text: "Signal arm locked at 125 degrees obtuse! Station A field check complete!",
+    style: 'celebration',
+  },
+  {
+    text: "Roundabout complete! 95 degrees plus 85 degrees plus 100 degrees plus 80 degrees equals 360 degrees!",
+    style: 'encouragement',
+  },
+  {
+    text: "Correct! Adjacent angles on a straight road sum to 180 degrees, so 180 minus 65 equals 115 degrees!",
+    style: 'encouragement',
+  },
+  {
+    text: "Vertically opposite angles are equal! Angle C facing 65 degrees is also 65 degrees!",
+    style: 'encouragement',
+  },
+  {
+    text: "Corner brace locked! 35 degrees plus 55 degrees equals 90 degrees complementary right angle!",
+    style: 'celebration',
+  },
+  {
+    text: "Mistake spotted in Step 3! Now choose the correct geometric fix.",
+    style: 'thinking',
+  },
+  {
+    text: "Blueprint audit passed! Adjacent angles on a straight line sum to 180 degrees, so 180 minus 50 equals 130 degrees.",
+    style: 'encouragement',
+  },
+  {
+    text: "Bridge equation solved! x equals 60 degrees and 2 x equals 120 degrees! Click Certify Blueprint to finish.",
+    style: 'celebration',
+  },
 
   // PRACTICE
+  {
+    text: "Welcome to Practice City! Choose a world and mode to test your skills across 10 geometry missions.",
+    style: 'statement',
+  },
   { text: "Excellent geometric precision! You found it!", style: 'encouragement' },
   { text: "Brilliant! Keep going, surveyor!", style: 'encouragement' },
   { text: "That's exactly right! Well done!", style: 'encouragement' },
-  { text: "Not quite, but good try! Remember, check whether the angles lie on a straight line or around a point.", style: 'thinking' },
+  {
+    text: "Not quite, but good try! Remember, check whether the angles lie on a straight line, around a point, or face each other across an intersection.",
+    style: 'thinking',
+  },
   { text: "Almost! Double-check your angle addition or subtraction and try again.", style: 'thinking' },
-  { text: "The Boss Battle begins! Use your Angle Rules to defeat the boss and claim your Chief City Planner badge!", style: 'emphasis' },
   { text: "You defeated the boss! The Chief City Planner Trophy is yours!", style: 'celebration' },
+
+  // BOSS BATTLE & WORLD COMPLETE
+  ...WORLDS.map((w) => ({
+    text: `Boss Battle begins against ${w.boss.name}! Use your Angle Rules to claim your badge!`,
+    style: 'emphasis',
+  })),
+  ...WORLDS.flatMap((w) =>
+    [0, 1, 2, 3].map((stars) => ({
+      text: `${w.name} complete! You earned ${stars} stars!`,
+      style: stars >= 2 ? 'celebration' : 'encouragement',
+    }))
+  ),
+
+  // REFLECT & CELEBRATION
+  {
+    text: "Reflect Phase! Consolidate your Grade 7 lines, segments, and angle rules with Vertex the Drone.",
+    style: 'statement',
+  },
+  ...RECAP_QUESTIONS.flatMap((q) => [
+    { text: 'Spot on! ' + q.explanation, style: 'encouragement' },
+    { text: 'Not quite. ' + q.explanation, style: 'thinking' },
+  ]),
+  {
+    text: "Congratulations! You have completed the SegmentQuest City Planning mission! You are now a certified Chief City Planner!",
+    style: 'celebration',
+  },
 ];
 
-function slugify(text) {
-  return text
+function sanitizeFilename(text) {
+  const hash = crypto.createHash('md5').update(text).digest('hex').slice(0, 10);
+  const slug = text
     .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, '')
-    .trim()
-    .replace(/\s+/g, '_')
-    .slice(0, 55);
+    .replace(/[^a-z0-9]+/g, '_')
+    .slice(0, 32);
+  return `audio_${slug}_${hash}.mp3`;
 }
 
 async function generateAudio(text, style) {
-  const settings = VOICE_SETTINGS[style] ?? VOICE_SETTINGS.statement;
-  const res = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'xi-api-key': API_KEY },
-      body: JSON.stringify({ text, model_id: VOICE_MODEL, voice_settings: settings }),
-    }
-  );
+  const settings = VOICE_SETTINGS[style] || VOICE_SETTINGS.statement;
+  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'xi-api-key': API_KEY },
+    body: JSON.stringify({ text, model_id: VOICE_MODEL, voice_settings: settings }),
+  });
   if (!res.ok) throw new Error(`ElevenLabs error ${res.status}: ${await res.text()}`);
-  const buf = await res.arrayBuffer();
-  return Buffer.from(buf);
+  return Buffer.from(await res.arrayBuffer());
 }
 
 (async () => {
+  fs.mkdirSync(AUDIO_DIR, { recursive: true });
+
+  const map = {};
+  if (fs.existsSync(MAP_PATH)) {
+    const content = fs.readFileSync(MAP_PATH, 'utf-8');
+    const match = content.match(/export const audioMap = (\{[\s\S]*?\});/);
+    if (match) {
+      try {
+        Object.assign(map, JSON.parse(match[1]));
+      } catch {
+        // ignore parse errors
+      }
+    }
+  }
+
   if (!API_KEY) {
-    console.log('ℹ️  No VITE_ELEVENLABS_API_KEY found in .env.local.');
-    console.log('   Audio generation skipped. App will function normally using pre-generated/fallback audio.');
+    console.log('ℹ️  No VITE_ELEVENLABS_API_KEY found in environment. Keeping existing audioMap entries.');
     return;
   }
 
-  fs.mkdirSync(AUDIO_DIR, { recursive: true });
-  console.log(`🎙️  Generating ${phrases.length} phrases via ElevenLabs (Alice)...`);
-
-  const map = {};
-  for (let i = 0; i < phrases.length; i++) {
-    const p = phrases[i];
-    const filename = `audio_${slugify(p.text)}_${i}.mp3`;
+  console.log(`🎙️  Generating ${PHRASES.length} Alice phrases...`);
+  for (let i = 0; i < PHRASES.length; i++) {
+    const p = PHRASES[i];
+    const filename = sanitizeFilename(p.text);
     const filePath = path.join(AUDIO_DIR, filename);
     const relPath = `assets/audio/${filename}`;
-    map[p.text] = relPath;
 
-    if (fs.existsSync(filePath)) {
-      console.log(`  ✓ [${i + 1}/${phrases.length}] Cached: ${filename}`);
+    if (fs.existsSync(filePath) && fs.statSync(filePath).size > 1000) {
+      map[p.text] = relPath;
+      console.log(`  ✓ [${i + 1}/${PHRASES.length}] Cached: ${filename}`);
       continue;
     }
 
     try {
-      console.log(`  ⏳ [${i + 1}/${phrases.length}] Fetching: "${p.text.slice(0, 40)}..."`);
       const buffer = await generateAudio(p.text, p.style);
       fs.writeFileSync(filePath, buffer);
-      console.log(`  ✅ Saved ${filename}`);
+      map[p.text] = relPath;
+      console.log(`  ✅ [${i + 1}/${PHRASES.length}] Saved ${filename}`);
+      await new Promise((r) => setTimeout(r, 250));
     } catch (err) {
-      console.error(`  ❌ Failed: ${err.message}`);
+      console.error(`  ❌ [${i + 1}/${PHRASES.length}] Failed: ${err.message}`);
     }
   }
 
   const mapContent = `// src/utils/audioMap.js\n// AUTO-GENERATED by scripts/generate_audio.js — do not edit by hand.\n\nexport const audioMap = ${JSON.stringify(map, null, 2)};\n`;
   fs.writeFileSync(MAP_PATH, mapContent);
-  console.log(`🎉 Audio map written to ${MAP_PATH}`);
+  console.log(`🎉 Audio map updated (${Object.keys(map).length} entries).`);
 })();

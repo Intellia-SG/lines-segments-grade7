@@ -1,175 +1,184 @@
-// src/features/simulate/SimulatePhase.jsx
-import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
-import AnglePlayground from './simulations/AnglePlayground.jsx';
-import SignpostAlignment from './simulations/SignpostAlignment.jsx';
-import IntersectionFixer from './simulations/IntersectionFixer.jsx';
-import BlueprintReview from './simulations/BlueprintReview.jsx';
-import Button from '../../components/Button.jsx';
-import { simulationStationNarration } from '../../utils/narration.js';
+// src/features/simulate/SimulatePhase.jsx — 3 Sections (Stations A, B, C) matching reference layout
+import React, { useState, useEffect } from 'react';
+import { FloatingSymbols } from '../../components/shared/FloatingSymbols.jsx';
+import { narrate, stopNarration, playClickSound } from '../../utils/audio.js';
+import StationA_GridSurveyor from './simulations/StationA_GridSurveyor.jsx';
+import StationB_IntersectionLab from './simulations/StationB_IntersectionLab.jsx';
+import StationC_BlueprintAuditor from './simulations/StationC_BlueprintAuditor.jsx';
 
 const STATIONS = [
   {
     id: 0,
-    icon: '📐',
-    title: 'Angle Playground',
-    subtitle: 'Concept Discovery Lab',
-    tag: 'Station A',
-    tagColor: '#ff7043',
-    Component: AnglePlayground,
+    letter: 'A',
+    icon: '🗺️',
+    name: 'Station A: Metro Grid Surveyor',
+    sub: 'Spot lines, segments, rays & measure blocks',
+    narration: [
+      "Vertex projects a glowing digital map. First, every surveyor must speak the same language! A street extending forever in both directions is a line, labeled with arrows on both ends. A single city block with two fixed endpoints is a line segment, like line segment A B. A one-way road or laser beam starting at a point and shooting outward forever is a ray, like ray C D. And whenever two rays meet at a common endpoint, they form a vertex!",
+      "Station one — Angle Playground! Rotate the survey ray to discover acute, right, obtuse, straight, and reflex angles. Let's go!",
+    ],
+    Comp: StationA_GridSurveyor,
   },
   {
     id: 1,
-    icon: '🪧',
-    title: 'Signpost Alignment',
-    subtitle: 'Build-to-Target Challenge',
-    tag: 'Station B',
-    tagColor: '#29b6f6',
-    Component: SignpostAlignment,
+    letter: 'B',
+    icon: '🔄',
+    name: 'Station B: Roundabout & Crossroads',
+    sub: '360° point, 180° straight line & vertical angles',
+    narration: [
+      "A full turn around any central intersection always sums to 360 degrees — use what you know to find what is missing!",
+      "Every straight line forms a 180 degrees angle — two angles that make a line are supplementary!",
+      "Vertically opposite angles face each other across an intersection and are always equal!",
+    ],
+    Comp: StationB_IntersectionLab,
   },
   {
     id: 2,
-    icon: '✖️',
-    title: 'Fix the Intersection',
-    subtitle: 'Multi-Step Angle Rules',
-    tag: 'Station C',
-    tagColor: '#ab47bc',
-    Component: IntersectionFixer,
-  },
-  {
-    id: 3,
-    icon: '🔍',
-    title: 'Blueprint Review',
-    subtitle: 'Error-Detective',
-    tag: 'Station D',
-    tagColor: '#66bb6a',
-    Component: BlueprintReview,
+    letter: 'C',
+    icon: '🌉',
+    name: 'Station C: Skyline Blueprint Auditor',
+    sub: 'Catch blueprint errors & solve bridge equations',
+    narration: [
+      "Final station — Blueprint Review! Locate the surveyor's calculation error and correct the geometric misconception!",
+      "From bridges to satellite grids, lines and angles keep our entire world aligned and standing strong!",
+    ],
+    Comp: StationC_BlueprintAuditor,
   },
 ];
 
-function StarRow({ score }) {
-  const stars = score >= 3 ? 3 : score >= 2 ? 2 : score >= 1 ? 1 : 0;
-  return (
-    <div className="star-rating" style={{ fontSize: '1.4rem', margin: '4px 0' }}>
-      {[0, 1, 2].map((i) => (
-        <span key={i} className={i < stars ? 'star-filled' : 'star-empty'}>⭐</span>
-      ))}
-    </div>
-  );
-}
+export default function SimulatePhase({
+  muted = false,
+  onNext,
+  simCompleted = [false, false, false],
+  onCompleteStation,
+}) {
+  const [stationIdx, setStationIdx] = useState(0);
 
-export default function SimulatePhase({ onComplete, playNarration, audioEnabled }) {
-  const [activeStation, setActiveStation] = useState(0);
-  const [stationScores, setStationScores] = useState({});
-  const [completed, setCompleted] = useState(new Set());
-  const [showDone, setShowDone] = useState(false);
-  const narrationFiredRef = useRef(new Set());
+  const currentStation = STATIONS[stationIdx];
+  const CurrentComp = currentStation.Comp;
 
   useEffect(() => {
-    if (!narrationFiredRef.current.has(activeStation)) {
-      narrationFiredRef.current.add(activeStation);
-      const segs = simulationStationNarration(activeStation);
-      if (segs.length) playNarration?.(segs);
+    if (!muted) {
+      narrate(currentStation.narration, true);
     }
-  }, [activeStation, playNarration]);
+    return () => stopNarration();
+  }, [stationIdx, muted, currentStation]);
 
-  const handleStationComplete = (score) => {
-    const next = new Set(completed).add(activeStation);
-    setStationScores((prev) => ({ ...prev, [activeStation]: score }));
-    setCompleted(next);
-    if (next.size >= STATIONS.length) {
-      setShowDone(true);
-      return;
+  const handleStationFinished = () => {
+    if (onCompleteStation) {
+      onCompleteStation(stationIdx);
     }
-    const nextStation = STATIONS.find((s) => !next.has(s.id));
-    if (nextStation) setActiveStation(nextStation.id);
+    // Auto-advance to the next incomplete station if one exists
+    const nextIncomplete = STATIONS.findIndex(
+      (s, i) => i !== stationIdx && !simCompleted[i]
+    );
+    if (nextIncomplete !== -1 && nextIncomplete > stationIdx) {
+      setStationIdx(nextIncomplete);
+    }
   };
 
-  /* ── ALL-DONE SCREEN ── */
-  if (showDone) {
-    const totalScore = Object.values(stationScores).reduce((a, b) => a + b, 0);
-    return (
-      <div className="simulate-screen game-scale">
-        <motion.div
-          className="sim-done-card glass-card"
-          initial={{ opacity: 0, scale: 0.88 }}
-          animate={{ opacity: 1, scale: 1 }}
-        >
-          <div style={{ fontSize: '3rem', marginBottom: 8, textAlign: 'center' }}>🏆</div>
-          <h2 className="sim-done-title">All City Labs Complete!</h2>
-          <p className="sim-done-subtitle">Total Score: {totalScore} / 12</p>
-          <div className="sim-done-list">
-            {STATIONS.map((s) => (
-              <div key={s.id} className="sim-done-row">
-                <span className="sim-done-row-label">{s.icon} {s.title}</span>
-                <StarRow score={stationScores[s.id] ?? 0} />
-              </div>
-            ))}
-          </div>
-          <div style={{ textAlign: 'center', marginTop: 14 }}>
-            <Button variant="primary" size="lg" onClick={onComplete}>
-              Practice Phase! 🎯
-            </Button>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
-  const station = STATIONS[activeStation];
-  const StationComponent = station.Component;
-  const allDone = completed.size >= STATIONS.length;
+  const handleSelectStation = (i) => {
+    playClickSound();
+    stopNarration();
+    setStationIdx(i);
+  };
 
   return (
-    <div className="simulate-screen game-scale">
-      {/* MAIN LAYOUT: sidebar + workspace */}
-      <div className="sim-main-card glass-card">
-        {/* LEFT SIDEBAR */}
-        <aside className="sim-sidebar">
-          {STATIONS.map((s) => {
-            const isDone = completed.has(s.id);
-            const isActive = activeStation === s.id;
-            return (
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-2 sm:p-3 md:p-4 relative overflow-hidden select-none z-10 w-full h-full">
+      <FloatingSymbols />
+
+      {/* Main Simulation Stations Card */}
+      <div className="w-full max-w-6xl h-full max-h-[calc(100dvh-var(--header-h,56px)-16px)] sim-card bg-[#160b36]/95 border-2 border-purple-400/40 rounded-3xl p-3 sm:p-4 shadow-2xl backdrop-blur-md flex flex-col items-center fade-in-up z-20 my-auto overflow-hidden">
+        <div className="sim-accent w-20 h-1.5 bg-cyan-400 rounded-full mb-1.5 shadow-[0_0_16px_rgba(56,189,248,0.85)] shrink-0" />
+
+        <h2 className="sim-title font-display font-black text-lg sm:text-xl md:text-2xl text-white flex items-center gap-2 mb-2 shrink-0">
+          <span className="text-xl sm:text-2xl">🧪</span>
+          <span>Geometry Simulation Lab — 3 Investigation Stations (A, B, C)</span>
+        </h2>
+
+        {/* 2-Column Grid Layout */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 w-full items-stretch flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
+          {/* Left Column: 3 Station Tabs + Practice CTA */}
+          <div className="md:col-span-4 flex flex-col justify-between gap-2 shrink-0 overflow-hidden">
+            <div className="flex flex-col gap-2">
+              {STATIONS.map((st, i) => {
+                const isSelected = stationIdx === i;
+                const isDone = simCompleted[i];
+
+                return (
+                  <button
+                    key={st.id}
+                    onClick={() => handleSelectStation(i)}
+                    className={`p-2.5 sm:p-3 rounded-2xl border-2 flex items-center justify-between text-left transition-all duration-200 cursor-pointer ${
+                      isSelected
+                        ? 'border-cyan-400 bg-[#1e2852] text-white shadow-[0_0_20px_rgba(56,189,248,0.35)] scale-[1.01]'
+                        : isDone
+                        ? 'border-emerald-400/40 bg-emerald-950/20 text-emerald-200 hover:border-emerald-400'
+                        : 'border-purple-500/25 bg-[#13082b]/80 text-slate-300 hover:border-cyan-400/50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-xl font-bold shrink-0 ${
+                          isSelected ? 'bg-cyan-500/30 text-cyan-300' : 'bg-white/10 text-white'
+                        }`}
+                      >
+                        {st.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-display font-black text-xs sm:text-sm leading-tight truncate">
+                          {st.name}
+                        </p>
+                        <p className="text-[10px] sm:text-[11px] font-extrabold text-slate-300 mt-0.5 truncate">
+                          {st.sub}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-base sm:text-lg shrink-0 ml-1.5">
+                      {isDone ? '✅' : '🔓'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col gap-1 mt-auto pt-1">
               <button
-                key={s.id}
-                className={`sim-sidebar-btn${isActive ? ' active' : ''}${isDone ? ' done' : ''}`}
-                onClick={() => setActiveStation(s.id)}
+                onClick={onNext}
+                className="btn-gold font-display font-black text-xs sm:text-sm py-2.5 px-5 shadow-[0_0_22px_rgba(250,204,21,0.65)] hover:scale-105 transition w-full flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span className="sim-sb-icon">{s.icon}</span>
-                <span className="sim-sb-info">
-                  <span style={{
-                    fontSize: '0.78rem', fontWeight: 800, color: isDone ? '#00e676' : s.tagColor,
-                    textTransform: 'uppercase', letterSpacing: '0.04em', lineHeight: 1.1,
-                  }}>
-                    {isDone ? '✓ Done' : s.tag}
-                  </span>
-                  <span className="sim-sb-title">{s.title}</span>
-                  <span className="sim-sb-sub">{s.subtitle}</span>
-                </span>
+                <span>Go to Play Phase!</span>
+                <span>→</span>
               </button>
-            );
-          })}
-
-          {/* Go to Practice button */}
-          <div className="sim-sidebar-footer">
-            <Button
-              variant={allDone ? 'primary' : 'outline'}
-              size="sm"
-              onClick={onComplete}
-              style={{ width: '100%', fontSize: '0.85rem' }}
-            >
-              {allDone ? 'Practice Phase! 🎯' : 'Skip to Practice →'}
-            </Button>
+              <span className="text-[10px] text-emerald-300 font-extrabold text-center leading-tight">
+                ✓ Play Phase Unlocked! Play all 10 City Worlds
+              </span>
+            </div>
           </div>
-        </aside>
 
-        {/* WORKSPACE: Active simulation station */}
-        <main className="sim-workspace">
-          <StationComponent
-            onComplete={handleStationComplete}
-            audioEnabled={audioEnabled}
-          />
-        </main>
+          {/* Right Column: Interactive Station Workspace */}
+          <div className="sim-right md:col-span-8 bg-[#13092e]/95 border-2 border-purple-400/35 rounded-3xl p-3 sm:p-4 flex flex-col justify-between shadow-inner flex-1 min-h-[400px] md:min-h-0 overflow-hidden">
+            <div className="flex flex-col flex-1 min-h-0 justify-between overflow-hidden">
+              <div className="sim-head flex items-center justify-between border-b border-white/15 pb-1.5 mb-2 shrink-0">
+                <h3 className="font-display font-black text-sm sm:text-base md:text-lg text-cyan-300 flex items-center gap-2">
+                  <span className="text-xl sm:text-2xl">{currentStation.icon}</span>
+                  <span>{currentStation.name}</span>
+                </h3>
+                <span className="font-display font-black text-[11px] text-slate-200 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/15">
+                  Station {currentStation.letter} ({stationIdx + 1} of 3)
+                </span>
+              </div>
+
+              <div className="sim-body flex-1 min-h-0 flex flex-col overflow-hidden">
+                <CurrentComp
+                  key={stationIdx}
+                  onComplete={handleStationFinished}
+                  audioEnabled={!muted}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

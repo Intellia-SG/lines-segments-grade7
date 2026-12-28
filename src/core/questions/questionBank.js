@@ -2,17 +2,7 @@
 // Procedural question generator — 100 questions, 10 worlds, 10 types
 // Topic: Lines and Segments (Grade 7, CCSS 7.G.B.5 / Sec 1 Lines & Angles)
 import { WORLDS, BADGES } from '../../config/worlds.config.js';
-import {
-  pickCleanAngle,
-  pickCleanSegment,
-  missingAtPoint,
-  missingOnLine,
-  verticalAngle,
-  complement,
-  supplement,
-  classifyAngle,
-  solveLinearAngleEq,
-} from '../../utils/lineSegmentsMath.js';
+import { pickCleanAngle, pickCleanSegment } from '../../utils/lineSegmentsMath.js';
 
 export function shuffleArray(arr) {
   const a = [...arr];
@@ -23,14 +13,14 @@ export function shuffleArray(arr) {
   return a;
 }
 
-function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
 
 // Ensure 4 unique options for numerical angle questions
 function angleOptionsWithMisconceptions(correct, misconceptions = [], min = 15, max = 165) {
   const opts = new Set([`${correct}°`]);
 
-  // Try to add valid misconceptions first
   for (const m of misconceptions) {
     if (m > 0 && m < 360 && m !== correct && m % 5 === 0) {
       opts.add(`${m}°`);
@@ -38,7 +28,6 @@ function angleOptionsWithMisconceptions(correct, misconceptions = [], min = 15, 
     }
   }
 
-  // Fill remainder with plausible multiples of 5
   const spreads = [10, -10, 15, -15, 20, -20, 25, -25, 30, -30];
   for (const sp of shuffleArray(spreads)) {
     if (opts.size >= 4) break;
@@ -48,7 +37,6 @@ function angleOptionsWithMisconceptions(correct, misconceptions = [], min = 15, 
     }
   }
 
-  // Fallback guard
   let step = 5;
   while (opts.size < 4) {
     const cand = correct + step;
@@ -94,11 +82,10 @@ function segmentOptions(correct, sumMisconception) {
 // ═══════════════════════════════════════════════════════════════════
 // World 0: Street Map Basics (points, lines, segments, rays)
 // ═══════════════════════════════════════════════════════════════════
-export function genQ_World0(id, diff) {
+export function genQ_World0(id, diff, seqIdx = 0) {
   const figures = [
     {
       figureType: 'segment',
-      name: 'Line segment MN',
       label: 'between point M and point N with two fixed endpoints',
       options: ['Line segment MN', 'Ray MN', 'Line MN', 'Angle MN'],
       correctAnswer: 'Line segment MN',
@@ -108,7 +95,6 @@ export function genQ_World0(id, diff) {
     },
     {
       figureType: 'ray',
-      name: 'Ray PQ',
       label: 'starting at point P and extending infinitely through point Q',
       options: ['Ray PQ', 'Line segment PQ', 'Line PQ', 'Angle PQ'],
       correctAnswer: 'Ray PQ',
@@ -118,7 +104,6 @@ export function genQ_World0(id, diff) {
     },
     {
       figureType: 'line',
-      name: 'Line AB',
       label: 'passing through points A and B and extending without end in both directions',
       options: ['Line AB', 'Line segment AB', 'Ray AB', 'Vertex AB'],
       correctAnswer: 'Line AB',
@@ -128,7 +113,6 @@ export function genQ_World0(id, diff) {
     },
     {
       figureType: 'vertex',
-      name: 'Vertex V',
       label: 'the common endpoint where two street rays meet to form an angle',
       options: ['Vertex', 'Midpoint', 'Perpendicular', 'Segment'],
       correctAnswer: 'Vertex',
@@ -138,7 +122,7 @@ export function genQ_World0(id, diff) {
     },
   ];
 
-  const item = figures[(diff + id.length) % figures.length];
+  const item = figures[(seqIdx + diff) % figures.length];
   return {
     id,
     type: 'points_lines_rays_notation',
@@ -158,14 +142,14 @@ export function genQ_World0(id, diff) {
 // ═══════════════════════════════════════════════════════════════════
 // World 1: Block Lengths (segment addition: AB + BC = AC)
 // ═══════════════════════════════════════════════════════════════════
-export function genQ_World1(id, diff) {
+export function genQ_World1(id, diff, seqIdx = 0) {
   const streetNames = ['Grand Avenue', 'Maple Boulevard', 'Pine Street', 'Orchard Road', 'Marina Way'];
   const street = pick(streetNames);
   const part1 = pickCleanSegment(25, 120, 5);
   const part2 = pickCleanSegment(20, 95, 5);
   const total = part1 + part2;
 
-  const askForTotal = Math.random() < 0.35;
+  const askForTotal = seqIdx % 3 === 0;
   if (askForTotal) {
     const qOpts = segmentOptions(total, part1 + 10);
     return {
@@ -184,7 +168,6 @@ export function genQ_World1(id, diff) {
     };
   }
 
-  // Ask for missing sub-segment BC = AC - AB
   const qOpts = segmentOptions(part2, total + part1);
   return {
     id,
@@ -205,7 +188,7 @@ export function genQ_World1(id, diff) {
 // ═══════════════════════════════════════════════════════════════════
 // World 2: Signal Junction (classify angle by measure)
 // ═══════════════════════════════════════════════════════════════════
-export function genQ_World2(id, diff) {
+export function genQ_World2(id, diff, seqIdx = 0) {
   const angles = [
     { angle: 45, type: 'Acute angle', desc: 'less than 90°' },
     { angle: 65, type: 'Acute angle', desc: 'less than 90°' },
@@ -217,9 +200,9 @@ export function genQ_World2(id, diff) {
     { angle: 220, type: 'Reflex angle', desc: 'greater than 180° and less than 360°' },
   ];
 
-  const item = pick(angles);
+  const item = angles[(seqIdx + diff) % angles.length];
   const allTypes = ['Acute angle', 'Right angle', 'Obtuse angle', 'Straight angle', 'Reflex angle'];
-  const distractors = allTypes.filter(t => t !== item.type).slice(0, 3);
+  const distractors = shuffleArray(allTypes.filter((t) => t !== item.type)).slice(0, 3);
   const options = shuffleArray([item.type, ...distractors]);
 
   return {
@@ -242,19 +225,13 @@ export function genQ_World2(id, diff) {
 // World 3: Traffic Circle (angles at a point sum to 360°)
 // ═══════════════════════════════════════════════════════════════════
 export function genQ_World3(id, diff) {
-  // Four angles summing to 360°
-  const a1 = pickCleanAngle(70, 110, 5);
-  const a2 = pickCleanAngle(60, 100, 5);
-  const a3 = pickCleanAngle(75, 115, 5);
-  const missing = 360 - (a1 + a2 + a3);
+  const a1 = pickCleanAngle(70, 105, 5);
+  const a2 = pickCleanAngle(65, 100, 5);
+  const a3 = pickCleanAngle(70, 105, 5);
+  const validMissing = 360 - (a1 + a2 + a3);
 
-  // If missing is out of clean bounds, adjust a3
-  const validMissing = (missing >= 20 && missing <= 150) ? missing : 85;
-  const validA3 = 360 - (a1 + a2 + validMissing);
-
-  const known = [a1, a2, validA3];
   const qOpts = angleOptionsWithMisconceptions(validMissing, [
-    180 - validMissing, // misconception: thinking sum is 180
+    Math.abs(180 - validMissing),
     360 - a1 - a2,
     validMissing + 10,
   ]);
@@ -265,13 +242,13 @@ export function genQ_World3(id, diff) {
     world: 3,
     difficulty: diff,
     visual: 'angles_at_point',
-    visualData: { angles: [a1, a2, validA3, '?'] },
-    questionText: `Four streets meet at a central roundabout. Three of the angles between them measure ${a1}°, ${a2}°, and ${validA3}°. What is the measure of the fourth angle?`,
+    visualData: { angles: [a1, a2, a3, '?'] },
+    questionText: `Four streets meet at a central roundabout. Three of the angles between them measure ${a1}°, ${a2}°, and ${a3}°. What is the measure of the fourth angle?`,
     options: qOpts.options,
     correctAnswer: qOpts.correctAnswer,
-    explanation: `Angles at a point sum to 360°. Fourth angle = 360° − (${a1}° + ${a2}° + ${validA3}°) = 360° − ${a1 + a2 + validA3}° = ${validMissing}°.`,
+    explanation: `Angles at a point sum to 360°. Fourth angle = 360° − (${a1}° + ${a2}° + ${a3}°) = 360° − ${a1 + a2 + a3}° = ${validMissing}°.`,
     hint1: 'A full turn around a point equals 360°.',
-    hint2: `Add the three known angles (${a1} + ${a2} + ${validA3} = ${a1 + a2 + validA3}), then subtract from 360°.`,
+    hint2: `Add the three known angles (${a1} + ${a2} + ${a3} = ${a1 + a2 + a3}), then subtract from 360°.`,
   };
 }
 
@@ -279,12 +256,13 @@ export function genQ_World3(id, diff) {
 // World 4: Straight Avenue (angles on a line sum to 180°)
 // ═══════════════════════════════════════════════════════════════════
 export function genQ_World4(id, diff) {
-  const given = pickCleanAngle(35, 145, 5);
+  let given = pickCleanAngle(35, 145, 5);
+  if (given === 90) given = 75;
   const missing = 180 - given;
   const qOpts = angleOptionsWithMisconceptions(missing, [
-    given, // misconception: thinking angles are equal
-    90 - (given > 90 ? given - 90 : given), // misconception: 90 sum
-    360 - given, // full turn misconception
+    given,
+    Math.abs(90 - given),
+    360 - given,
   ]);
 
   return {
@@ -307,9 +285,9 @@ export function genQ_World4(id, diff) {
 // World 5: Crossroads (vertically opposite angles are equal)
 // ═══════════════════════════════════════════════════════════════════
 export function genQ_World5(id, diff) {
-  const angle = pickCleanAngle(30, 150, 5);
+  let angle = pickCleanAngle(30, 150, 5);
+  if (angle === 90) angle = 65; // avoid 90° where opposite == adjacent
   const supp = 180 - angle;
-  // Misconceptions: thinking vertical angles are supplementary (supp) or complementary (90 - a)
   const qOpts = angleOptionsWithMisconceptions(angle, [
     supp,
     Math.abs(90 - angle),
@@ -336,10 +314,11 @@ export function genQ_World5(id, diff) {
 // World 6: Twin Towers (complementary angles sum to 90°)
 // ═══════════════════════════════════════════════════════════════════
 export function genQ_World6(id, diff) {
-  const given = pickCleanAngle(15, 75, 5);
+  let given = pickCleanAngle(15, 75, 5);
+  if (given === 45) given = 35;
   const missing = 90 - given;
   const qOpts = angleOptionsWithMisconceptions(missing, [
-    180 - given, // major misconception: using 180 instead of 90
+    180 - given,
     given,
     180 - missing,
   ]);
@@ -363,27 +342,22 @@ export function genQ_World6(id, diff) {
 // ═══════════════════════════════════════════════════════════════════
 // World 7: Bridge Span (supplementary & adjacent angles)
 // ═══════════════════════════════════════════════════════════════════
-export function genQ_World7(id, diff) {
-  // Linear ratio pairs strictly yielding multiples of 5° on 180°:
-  // r=2 => x=60, 2x=120
-  // r=3 => x=45, 3x=135
-  // r=5 => x=30, 5x=150
-  // r=8 => x=20, 8x=160
+export function genQ_World7(id, diff, seqIdx = 0) {
   const ratios = [
     { r: 2, x: 60, big: 120, text: 'One angle is twice as large as the other.' },
     { r: 3, x: 45, big: 135, text: 'One angle is three times as large as the other.' },
     { r: 5, x: 30, big: 150, text: 'One angle is five times as large as the other.' },
     { r: 8, x: 20, big: 160, text: 'One angle is eight times as large as the other.' },
   ];
-  const item = ratios[(diff + id.length) % ratios.length];
+  const item = ratios[(seqIdx + diff) % ratios.length];
 
-  const askForLarger = Math.random() < 0.5;
+  const askForLarger = seqIdx % 2 === 0;
   const ans = askForLarger ? item.big : item.x;
   const other = askForLarger ? item.x : item.big;
 
   const qOpts = angleOptionsWithMisconceptions(ans, [
     other,
-    90 - (item.x % 90),
+    Math.abs(90 - (item.x % 90)),
     180 - ans + 10,
   ]);
 
@@ -393,7 +367,7 @@ export function genQ_World7(id, diff) {
     world: 7,
     difficulty: diff,
     visual: 'angles_on_line',
-    visualData: { angle1: `${item.r > 1 ? item.r : ''}x`, angle2: 'x' },
+    visualData: { angle1: `${item.r}x`, angle2: 'x' },
     questionText: `On a bridge cable support, two adjacent angles form a straight line. ${item.text} What is the measure of the ${askForLarger ? 'larger' : 'smaller'} angle?`,
     options: qOpts.options,
     correctAnswer: qOpts.correctAnswer,
@@ -406,38 +380,37 @@ export function genQ_World7(id, diff) {
 // ═══════════════════════════════════════════════════════════════════
 // World 8: Skyline Blueprint (multi-step angle equations)
 // ═══════════════════════════════════════════════════════════════════
-export function genQ_World8(id, diff) {
-  // Problems strictly yielding whole multiples of 5°:
+export function genQ_World8(id, diff, seqIdx = 0) {
   const problems = [
     {
-      c1: 1, c2: 2, x: 60, targetAngle: 120, label: '2x',
+      c1: 1, c2: 2, x: 60,
       text: 'On the skyline tower strut, angles x and 2x lie on a straight avenue. Find the measure of angle 2x.',
       correct: 120,
       steps: 'x + 2x = 180° ⇒ 3x = 180° ⇒ x = 60°. Then 2x = 2(60°) = 120°.',
     },
     {
-      c1: 3, c2: 1, x: 45, targetAngle: 45, label: 'x',
+      c1: 3, c2: 1, x: 45,
       text: 'Two adjacent angles on a straight wall blueprint measure 3x and x. Find the value of x.',
       correct: 45,
       steps: '3x + x = 180° ⇒ 4x = 180° ⇒ x = 45°.',
     },
     {
-      c1: 4, c2: 2, x: 30, targetAngle: 60, label: '2x',
+      c1: 4, c2: 2, x: 30,
       text: 'Two angles on a straight avenue measure 4x and 2x. Find the value of 2x.',
       correct: 60,
       steps: '4x + 2x = 180° ⇒ 6x = 180° ⇒ x = 30°. Then 2x = 2(30°) = 60°.',
     },
     {
-      c1: 5, c2: 1, x: 30, targetAngle: 150, label: '5x',
+      c1: 5, c2: 1, x: 30,
       text: 'Two adjacent angles on a straight skyline beam measure 5x and x. Find the value of 5x.',
       correct: 150,
       steps: '5x + x = 180° ⇒ 6x = 180° ⇒ x = 30°. Then 5x = 5(30°) = 150°.',
     },
   ];
 
-  const p = problems[(diff + id.length) % problems.length];
+  const p = problems[(seqIdx + diff) % problems.length];
   const qOpts = angleOptionsWithMisconceptions(p.correct, [
-    p.x, // misconception: reporting x instead of the angle
+    p.x,
     180 - p.correct,
     p.correct + 10,
   ]);
@@ -448,49 +421,52 @@ export function genQ_World8(id, diff) {
     world: 8,
     difficulty: diff,
     visual: 'composite_figure',
-    visualData: { expr1: `${p.c1}x`, expr2: `${p.c2}x` },
+    visualData: { expr1: p.c1 === 1 ? 'x' : `${p.c1}x`, expr2: p.c2 === 1 ? 'x' : `${p.c2}x` },
     questionText: p.text,
     options: qOpts.options,
     correctAnswer: qOpts.correctAnswer,
     explanation: p.steps,
-    hint1: `First set up the straight-line equation: ${p.c1}x + ${p.c2}x = 180°.`,
-    hint2: `Combine terms to solve for x, then calculate the required angle.`,
+    hint1: `First set up the straight-line equation: ${p.c1 === 1 ? 'x' : `${p.c1}x`} + ${p.c2 === 1 ? 'x' : `${p.c2}x`} = 180°.`,
+    hint2: 'Combine like terms to solve for x, then calculate the required angle.',
   };
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// World 9: Grand Opening (mixed review finale)
+// World 9: Grand Opening (mixed review finale — each with matching visual!)
 // ═══════════════════════════════════════════════════════════════════
-export function genQ_World9(id, diff) {
-  // Capstone CCSS 7.G.B.5 challenge: multi-rule synthesis
+export function genQ_World9(id, diff, seqIdx = 0) {
   const grandProblems = [
     {
       text: 'Three roads meet at a roundabout: 2x, x + 10°, and 3x − 10°, completing a full 360° turn. Find x.',
       correct: 60,
       steps: '2x + (x + 10°) + (3x − 10°) = 360° ⇒ 6x = 360° ⇒ x = 60°.',
-      visualData: { angles: ['2x', 'x + 10°', '3x - 10°'] },
+      visual: 'angles_at_point',
+      visualData: { angles: ['2x', 'x + 10°', '3x − 10°'] },
     },
     {
       text: 'Two straight roads intersect. Angle A and angle B are vertically opposite. If angle A = 3x and angle B = x + 50°, find x.',
       correct: 25,
       steps: 'Vertically opposite angles are equal: 3x = x + 50° ⇒ 2x = 50° ⇒ x = 25°.',
-      visualData: { angle: 75, missingSlot: 'opposite' },
+      visual: 'intersecting_lines',
+      visualData: { angle: '3x', oppositeLabel: 'x + 50°' },
     },
     {
       text: 'Angles on a straight avenue measure 2x and 70°. Find the value of x.',
       correct: 55,
       steps: '2x + 70° = 180° ⇒ 2x = 110° ⇒ x = 55°.',
+      visual: 'angles_on_line',
       visualData: { angle1: '2x', angle2: 70 },
     },
     {
-      text: 'Two angles are complementary. One is 2x and the other is x + 15°. What is x?',
+      text: 'Two angles in a corner brace are complementary. One is 2x and the other is x + 15°. What is x?',
       correct: 25,
       steps: '2x + (x + 15°) = 90° ⇒ 3x + 15° = 90° ⇒ 3x = 75° ⇒ x = 25°.',
+      visual: 'angle_pair',
       visualData: { type: 'complementary', angle1: '2x', angle2: 'x + 15°' },
     },
   ];
 
-  const gp = grandProblems[(diff + id.length) % grandProblems.length];
+  const gp = grandProblems[(seqIdx + diff) % grandProblems.length];
   const qOpts = angleOptionsWithMisconceptions(gp.correct, [
     gp.correct * 2,
     180 - gp.correct,
@@ -502,13 +478,13 @@ export function genQ_World9(id, diff) {
     type: 'mixed_review',
     world: 9,
     difficulty: diff,
-    visual: 'composite_figure',
+    visual: gp.visual,
     visualData: gp.visualData,
     questionText: `Grand Opening Inspection: ${gp.text}`,
     options: qOpts.options,
     correctAnswer: qOpts.correctAnswer,
     explanation: gp.steps,
-    hint1: 'Identify whether the angles lie on a straight line (180°), around a point (360°), or are equal (vertical angles).',
+    hint1: 'Identify whether the angles lie on a straight line (180°), around a point (360°), in a right corner (90°), or are equal (vertical angles).',
     hint2: 'Write an equation and isolate x using inverse operations.',
   };
 }
@@ -536,25 +512,43 @@ export function generateSessionQuestions() {
     for (let q = 0; q < 10; q++) {
       const diff = ((w + q) % 3) + 1;
       const qId = `q_w${w}_${q + 1}_${counter++}`;
-      all.push(genFn(qId, diff));
+      all.push(genFn(qId, diff, q));
     }
   }
 
   return shuffleArray(all);
 }
 
+// Generate questions for a specific world & mode
+export function generateWorldSession(worldId, modeId = 'independent') {
+  const counts = { guided: 5, independent: 10, timed: 8, boss: 5 };
+  const count = counts[modeId] || 10;
+  const genFn = WORLD_GENERATORS[worldId] || genQ_World0;
+  const pool = [];
+  for (let q = 0; q < 10; q++) {
+    const diff = ((worldId + q) % 3) + 1;
+    pool.push(genFn(`q_w${worldId}_m${modeId}_${q + 1}_${Date.now()}`, diff, q));
+  }
+  let filtered = pool;
+  if (modeId === 'guided') {
+    const easier = pool.filter((q) => q.difficulty < 3);
+    if (easier.length >= count) filtered = easier;
+  }
+  return shuffleArray(filtered).slice(0, count);
+}
+
 // ═══════════════════════════════════════════════════════════════════
-// Gamification: Badges, Scoring, Stars
+// Gamification: Badges, Scoring, Stars (stress-test compatible)
 // ═══════════════════════════════════════════════════════════════════
 export const BADGE_TESTS = {
-  first_solve:   (s) => (s.totalScore ?? 0) > 0,
-  hot_streak:    (s) => (s.maxStreak ?? 0) >= 5,
+  first_solve: (s) => (s.totalScore ?? 0) > 0,
+  hot_streak: (s) => (s.maxStreak ?? 0) >= 5,
   master_streak: (s) => (s.maxStreak ?? 0) >= 10,
-  mission_star:  (s) => Boolean(s.simulateDone),
+  mission_star: (s) => Boolean(s.simulateDone),
   perfect_score: (s) => (s.worldResults ?? []).some((w) => w && w.correct === w.total && w.total > 0),
-  boss_slayer:   (s) => Boolean(s.bossWon),
-  cartographer:  (s) => (s.totalQuestions ?? 0) >= 20,
-  full_journey:  (s) => Boolean(s.reflectDone),
+  boss_slayer: (s) => Boolean(s.bossWon),
+  cartographer: (s) => (s.totalQuestions ?? 0) >= 20,
+  full_journey: (s) => Boolean(s.reflectDone),
 };
 
 export function checkBadges(sessionState) {
@@ -578,5 +572,5 @@ export function calcStars(correctCount, totalCount = 10) {
 }
 
 export function isWorldUnlocked() {
-  return true; // Direct exploration supported across all worlds
+  return true;
 }

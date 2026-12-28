@@ -145,10 +145,10 @@ export const BADGES = [
   { id: 'first_solve',   name: 'First Marker Placed',       icon: '📍', desc: 'First correct answer' },
   { id: 'hot_streak',    name: 'Grid Streak',               icon: '🔥', desc: '5-answer streak' },
   { id: 'master_streak', name: 'Master Surveyor Streak',    icon: '⚡', desc: '10-answer streak' },
-  { id: 'mission_star',  name: 'Field Certified',           icon: '🛰️', desc: 'Completed all 4 Simulate stations' },
+  { id: 'mission_star',  name: 'Field Certified',           icon: '🛰️', desc: 'Completed all 3 Simulate stations' },
   { id: 'perfect_score', name: 'Precision Planner',         icon: '⭐', desc: 'Scored 3 stars in any world' },
   { id: 'boss_slayer',   name: 'Junction Master',           icon: '👑', desc: 'Defeated a Boss Battle' },
-  { id: 'cartographer',  name: 'City Cartographer',         icon: '📐', desc: 'Answered 20+ questions in Practice' },
+  { id: 'cartographer',  name: 'City Cartographer',         icon: '📐', desc: 'Answered 20+ questions in Play' },
   { id: 'full_journey',  name: 'Chief City Planner',        icon: '🏙️', desc: 'Completed the full 5-phase journey' },
 ];
 

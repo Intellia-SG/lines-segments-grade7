@@ -1,0 +1,57 @@
+// src/data/storyContent.js — 3 Sections (Part A, Part B, Part C) aligned with Simulation Stations A, B, C
+
+export const STORY_PANELS = [
+  {
+    panel: 1,
+    part: 'A',
+    title: 'Part A: The Fallen Sign & Naming the Grid',
+    text: "At Metro Junction, interns Kavya and Farhan discover the directional signpost has fallen before grand opening! Survey-drone Vertex projects a digital map so everyone speaks the same language: a Line extends forever both ways with two arrows; a Line Segment connects two fixed endpoints like block AB (so AB + BC = AC); a Ray starts at one endpoint and shines one way; and two rays meeting at a Vertex form an Angle!",
+    narration: [
+      "At the newly built Metro Junction, city planning interns Kavya and Farhan discover an urgent problem: the main directional signpost has toppled over just days before the grand opening! Three roads branch off at angles of 95 degrees, 85 degrees, and 100 degrees, but the fourth angle for the avenue sign is missing. A friendly survey-drone named Vertex swoops in: Don't worry, team — geometry gives us the exact rules to align the entire grid!",
+      "Vertex projects a glowing digital map. First, every surveyor must speak the same language! A street extending forever in both directions is a line, labeled with arrows on both ends. A single city block with two fixed endpoints is a line segment, like line segment A B. A one-way road or laser beam starting at a point and shooting outward forever is a ray, like ray C D. And whenever two rays meet at a common endpoint, they form a vertex!",
+    ],
+    highlight: 'Segments have 2 endpoints (AB + BC = AC), rays have 1, lines extend forever, and angles meet at a vertex!',
+    character: 'Vertex the Drone',
+    characterEmoji: '🛰️',
+    image: '/assets/story/story_a.jpg',
+    imageAlt: 'Kavya, Farhan, and Vertex the Drone inspecting the fallen sign and a holographic blueprint of Line, Line Segment, and Ray',
+    imageBg: '#1e1044',
+    imageEmoji: '🗺️',
+    bubble: 'Every street track, crosswalk block, and one-way bus beam has a precise geometric name and measure!',
+  },
+  {
+    panel: 2,
+    part: 'B',
+    title: 'Part B: The Three City Angle Rules',
+    text: "Farhan asks how surveyors solve missing angles without climbing every pole. Vertex reveals the 3 core Angle Rules: Rule 1 — Angles at a single point around a roundabout always sum to 360°. Rule 2 — Adjacent angles on a straight road are supplementary and sum to 180° (while angles in a square corner are complementary and sum to 90°). Rule 3 — When two straight streets cross like an X, the vertically opposite angles facing each other are always equal!",
+    narration: [
+      "Farhan spots a pattern on the blueprint. Vertex, are there rules we can rely on every time? Absolutely! hums Vertex. Rule 1: Angles at a single point always sum to 360 degrees. Rule 2: Angles on a straight line always sum to 180 degrees — they are supplementary. Rule 3: When two straight lines cross, the vertically opposite angles facing each other are equal! Together, these three rules can unlock almost any angle in the city.",
+    ],
+    highlight: 'Around a point = 360° · On a straight line = 180° · Vertically opposite = Equal · Right corner = 90°',
+    character: 'Farhan',
+    characterEmoji: '👨‍💼',
+    image: '/assets/story/story_b.jpg',
+    imageAlt: 'City Planning Control Room board showing 360° roundabout, 180° straight line, and vertically opposite X-crossing',
+    imageBg: '#190d3e',
+    imageEmoji: '📐',
+    bubble: 'Adjacent angles on a straight road add to 180°, while opposite angles across the X are equal!',
+  },
+  {
+    panel: 3,
+    part: 'C',
+    title: 'Part C: Case Solved & Skyline Blueprint Audit',
+    text: "Kavya puts the rules to work on the fallen Metro Junction sign: 95° + 85° + 100° = 280°, leaving 360° − 280° = 80°! The signpost clicks safely upright. Next, the squad audits the Harbor Suspension Bridge blueprints where stay-cable angles use unknown variables like x + 2x = 180°, and catches a surveyor who confused 180° supplementary angles with equal opposite angles. Now all 3 simulation labs (A, B, and C) are open!",
+    narration: [
+      "From bridges to satellite grids, lines and angles keep our entire world aligned and standing strong!",
+      "Excellent geometric precision! You found it!",
+    ],
+    highlight: '360° − 280° = 80°! Write equations from angle rules (90°, 180°, 360°), solve for x, and audit every step!',
+    character: 'Kavya',
+    characterEmoji: '👩‍💼',
+    image: '/assets/story/story_c.jpg',
+    imageAlt: 'Kavya and Farhan celebrating beside the fixed signpost and Harbor Bridge with Vertex projecting a truss blueprint',
+    imageBg: '#160b36',
+    imageEmoji: '🏙️',
+    bubble: '360° − 280° = 80°! Now let’s inspect the plaza, roundabout, and bridge in the 3 Simulation Labs!',
+  },
+];
